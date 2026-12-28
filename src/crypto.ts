@@ -9,28 +9,37 @@ const derivedKeys = new Map<string, Promise<CryptoKey>>();
 
 export function toBase64Url(bytes: Uint8Array): string {
 	let binary = "";
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-	return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+	for (const byte of bytes) {
+		binary += String.fromCharCode(byte);
+	}
+	return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll(/=+$/g, "");
 }
 
 function fromBase64Url(value: string): Uint8Array {
-	const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (value.length % 4)) % 4);
+	const padded =
+		value.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - (value.length % 4)) % 4);
 	const binary = atob(padded);
 	const bytes = new Uint8Array(binary.length);
-	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+	for (let i = 0; i < binary.length; i++) {
+		bytes[i] = binary.charCodeAt(i);
+	}
 	return bytes;
 }
 
 function toBase64(bytes: Uint8Array): string {
 	let binary = "";
-	for (const byte of bytes) binary += String.fromCharCode(byte);
+	for (const byte of bytes) {
+		binary += String.fromCharCode(byte);
+	}
 	return btoa(binary);
 }
 
 function fromBase64(value: string): Uint8Array {
 	const binary = atob(value);
 	const bytes = new Uint8Array(binary.length);
-	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+	for (let i = 0; i < binary.length; i++) {
+		bytes[i] = binary.charCodeAt(i);
+	}
 	return bytes;
 }
 
@@ -41,9 +50,13 @@ export function randomToken(byteLength = 32): string {
 }
 
 export function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
-	if (a.length !== b.length) return false;
+	if (a.length !== b.length) {
+		return false;
+	}
 	let diff = 0;
-	for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+	for (let i = 0; i < a.length; i++) {
+		diff |= a[i] ^ b[i];
+	}
 	return diff === 0;
 }
 
@@ -73,9 +86,13 @@ export async function hashPassword(password: string): Promise<string> {
 
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
 	const parts = stored.split("$");
-	if (parts.length !== 4 || parts[0] !== "pbkdf2_sha256") return false;
+	if (parts.length !== 4 || parts[0] !== "pbkdf2_sha256") {
+		return false;
+	}
 	const iterations = Number(parts[1]);
-	if (!Number.isInteger(iterations) || iterations < 1 || iterations > PBKDF2_ITERATIONS) return false;
+	if (!Number.isInteger(iterations) || iterations < 1 || iterations > PBKDF2_ITERATIONS) {
+		return false;
+	}
 	let salt: Uint8Array;
 	let expected: Uint8Array;
 	try {
@@ -114,9 +131,13 @@ function deriveKey(masterSecret: string): Promise<CryptoKey> {
 	let pending = derivedKeys.get(masterSecret);
 	if (!pending) {
 		pending = (async () => {
-			const material = await crypto.subtle.importKey("raw", encoder.encode(masterSecret), "HKDF", false, [
-				"deriveKey",
-			]);
+			const material = await crypto.subtle.importKey(
+				"raw",
+				encoder.encode(masterSecret),
+				"HKDF",
+				false,
+				["deriveKey"],
+			);
 			return crypto.subtle.deriveKey(
 				{
 					name: "HKDF",

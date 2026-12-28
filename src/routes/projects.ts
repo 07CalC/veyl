@@ -2,11 +2,7 @@ import { assertProjectScope, requireSession } from "../auth.ts";
 import { HttpError, json, readJson, slugify } from "../http.ts";
 import type { Router } from "../router.ts";
 import type { Environment, Member, Project } from "../types.ts";
-import {
-	parseEmail,
-	parseProjectDescription,
-	parseProjectName,
-} from "../validation.ts";
+import { parseEmail, parseProjectDescription, parseProjectName } from "../validation.ts";
 
 interface ProjectRow {
 	id: string;
@@ -73,7 +69,9 @@ export async function loadProject(env: Env, projectId: string, userId: string): 
 	const row = await env.DB.prepare(`${PROJECT_SELECT} WHERE p.id = ?1`)
 		.bind(projectId, userId)
 		.first<ProjectRow>();
-	if (!row) throw new HttpError(404, "Project not found");
+	if (!row) {
+		throw new HttpError(404, "Project not found");
+	}
 	return mapProject(row);
 }
 
@@ -91,7 +89,9 @@ export async function requireProjectExists(env: Env, projectId: string): Promise
 	const row = await env.DB.prepare("SELECT 1 AS found FROM projects WHERE id = ?1")
 		.bind(projectId)
 		.first();
-	if (!row) throw new HttpError(404, "Project not found");
+	if (!row) {
+		throw new HttpError(404, "Project not found");
+	}
 }
 
 async function uniqueProjectSlug(env: Env, name: string): Promise<string> {
@@ -101,7 +101,9 @@ async function uniqueProjectSlug(env: Env, name: string): Promise<string> {
 		const existing = await env.DB.prepare("SELECT 1 AS found FROM projects WHERE slug = ?1")
 			.bind(candidate)
 			.first();
-		if (!existing) return candidate;
+		if (!existing) {
+			return candidate;
+		}
 	}
 	return `${base}-${crypto.randomUUID().slice(0, 8)}`;
 }
@@ -144,7 +146,9 @@ export function registerProjectRoutes(router: Router): void {
 		const { projectId } = params;
 		assertProjectScope(principal, projectId);
 		const row = await findProjectRow(env, projectId, principal.user.id);
-		if (!row) throw new HttpError(404, "Project not found");
+		if (!row) {
+			throw new HttpError(404, "Project not found");
+		}
 
 		const [environments, members] = await Promise.all([
 			env.DB.prepare(
@@ -167,14 +171,12 @@ export function registerProjectRoutes(router: Router): void {
 		return json({
 			project: mapProject(row),
 			environments: environments.results.map(mapEnvironment),
-			members: members.results.map(
-				(member): Member => ({
-					id: member.id,
-					email: member.email,
-					name: member.name,
-					addedAt: member.added_at,
-				}),
-			),
+			members: members.results.map((member): Member => ({
+				id: member.id,
+				email: member.email,
+				name: member.name,
+				addedAt: member.added_at,
+			})),
 		});
 	});
 
@@ -182,7 +184,9 @@ export function registerProjectRoutes(router: Router): void {
 		requireSession(principal);
 		const { projectId } = params;
 		const existing = await findProjectRow(env, projectId, principal.user.id);
-		if (!existing) throw new HttpError(404, "Project not found");
+		if (!existing) {
+			throw new HttpError(404, "Project not found");
+		}
 
 		const body = await readJson(request);
 		const name = body.name === undefined ? existing.name : parseProjectName(body.name);
@@ -204,7 +208,9 @@ export function registerProjectRoutes(router: Router): void {
 		const result = await env.DB.prepare("DELETE FROM projects WHERE id = ?1")
 			.bind(params.projectId)
 			.run();
-		if (result.meta.changes === 0) throw new HttpError(404, "Project not found");
+		if (result.meta.changes === 0) {
+			throw new HttpError(404, "Project not found");
+		}
 		return json({ ok: true });
 	});
 
@@ -214,7 +220,7 @@ export function registerProjectRoutes(router: Router): void {
 		await requireProjectExists(env, projectId);
 		const body = await readJson(request);
 
-		let user: { id: string; email: string; name: string } | null = null;
+		let user: { id: string; email: string; name: string } | null;
 		if (body.userId !== undefined) {
 			if (typeof body.userId !== "string" || !body.userId) {
 				throw new HttpError(400, "userId must be a string");
@@ -230,7 +236,9 @@ export function registerProjectRoutes(router: Router): void {
 		} else {
 			throw new HttpError(400, "email or userId is required");
 		}
-		if (!user) throw new HttpError(404, "User not found");
+		if (!user) {
+			throw new HttpError(404, "User not found");
+		}
 
 		const now = Date.now();
 		const result = await env.DB.prepare(
@@ -250,19 +258,18 @@ export function registerProjectRoutes(router: Router): void {
 		return json({ member }, { status: 201 });
 	});
 
-	router.delete(
-		"/api/projects/:projectId/members/:userId",
-		async ({ env, params, principal }) => {
-			requireSession(principal);
-			const { projectId, userId } = params;
-			await requireProjectExists(env, projectId);
-			const result = await env.DB.prepare(
-				"DELETE FROM project_members WHERE project_id = ?1 AND user_id = ?2",
-			)
-				.bind(projectId, userId)
-				.run();
-			if (result.meta.changes === 0) throw new HttpError(404, "Member not found");
-			return json({ ok: true });
-		},
-	);
+	router.delete("/api/projects/:projectId/members/:userId", async ({ env, params, principal }) => {
+		requireSession(principal);
+		const { projectId, userId } = params;
+		await requireProjectExists(env, projectId);
+		const result = await env.DB.prepare(
+			"DELETE FROM project_members WHERE project_id = ?1 AND user_id = ?2",
+		)
+			.bind(projectId, userId)
+			.run();
+		if (result.meta.changes === 0) {
+			throw new HttpError(404, "Member not found");
+		}
+		return json({ ok: true });
+	});
 }

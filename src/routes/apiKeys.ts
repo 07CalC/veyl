@@ -1,8 +1,4 @@
-import {
-	generateApiKeyToken,
-	hashApiKey,
-	requireSession,
-} from "../auth.ts";
+import { generateApiKeyToken, hashApiKey, requireSession } from "../auth.ts";
 import { HttpError, json, readJson, requireString } from "../http.ts";
 import type { Router } from "../router.ts";
 import type { ApiKey } from "../types.ts";
@@ -33,17 +29,25 @@ function mapApiKey(row: ApiKeyRow): ApiKey {
 }
 
 function parseExpiresAt(value: unknown, now: number): number | null {
-	if (value === undefined || value === null) return null;
+	if (value === undefined || value === null) {
+		return null;
+	}
 	let parsed: number;
 	if (typeof value === "number") {
 		parsed = value;
 	} else if (typeof value === "string") {
 		parsed = Date.parse(value);
 	} else {
-		throw new HttpError(400, "expiresAt must be an ISO 8601 date string or a Unix timestamp in milliseconds");
+		throw new HttpError(
+			400,
+			"expiresAt must be an ISO 8601 date string or a Unix timestamp in milliseconds",
+		);
 	}
 	if (!Number.isFinite(parsed)) {
-		throw new HttpError(400, "expiresAt must be an ISO 8601 date string or a Unix timestamp in milliseconds");
+		throw new HttpError(
+			400,
+			"expiresAt must be an ISO 8601 date string or a Unix timestamp in milliseconds",
+		);
 	}
 	if (parsed <= now) {
 		throw new HttpError(400, "expiresAt must be in the future");
@@ -70,7 +74,9 @@ export function registerApiKeyRoutes(router: Router): void {
 		await requireProjectExists(env, params.projectId);
 		const body = await readJson(request);
 		const name = requireString(body.name, "name", { max: 80 }).trim();
-		if (!name) throw new HttpError(400, "name is required");
+		if (!name) {
+			throw new HttpError(400, "name is required");
+		}
 		const now = Date.now();
 		const expiresAt = parseExpiresAt(body.expiresAt, now);
 
@@ -97,18 +103,15 @@ export function registerApiKeyRoutes(router: Router): void {
 		return json({ apiKey, token }, { status: 201 });
 	});
 
-	router.delete(
-		"/api/projects/:projectId/api-keys/:keyId",
-		async ({ env, params, principal }) => {
-			requireSession(principal);
-			await requireProjectExists(env, params.projectId);
-			const result = await env.DB.prepare(
-				"DELETE FROM api_keys WHERE id = ?1 AND project_id = ?2",
-			)
-				.bind(params.keyId, params.projectId)
-				.run();
-			if (result.meta.changes === 0) throw new HttpError(404, "API key not found");
-			return json({ ok: true });
-		},
-	);
+	router.delete("/api/projects/:projectId/api-keys/:keyId", async ({ env, params, principal }) => {
+		requireSession(principal);
+		await requireProjectExists(env, params.projectId);
+		const result = await env.DB.prepare("DELETE FROM api_keys WHERE id = ?1 AND project_id = ?2")
+			.bind(params.keyId, params.projectId)
+			.run();
+		if (result.meta.changes === 0) {
+			throw new HttpError(404, "API key not found");
+		}
+		return json({ ok: true });
+	});
 }

@@ -20,7 +20,9 @@ export async function loadEnvironment(env: Env, environmentId: string): Promise<
 	)
 		.bind(environmentId)
 		.first<EnvironmentRow>();
-	if (!row) throw new HttpError(404, "Environment not found");
+	if (!row) {
+		throw new HttpError(404, "Environment not found");
+	}
 	return mapEnvironment(row);
 }
 
@@ -33,7 +35,9 @@ async function uniqueEnvironmentSlug(env: Env, projectId: string, name: string):
 		)
 			.bind(projectId, candidate)
 			.first();
-		if (!existing) return candidate;
+		if (!existing) {
+			return candidate;
+		}
 	}
 	return `${base}-${crypto.randomUUID().slice(0, 8)}`;
 }
@@ -56,39 +60,42 @@ async function assertEnvironmentNameAvailable(
 }
 
 export function registerEnvironmentRoutes(router: Router): void {
-	router.post("/api/projects/:projectId/environments", async ({ request, env, params, principal }) => {
-		const { projectId } = params;
-		assertProjectScope(principal, projectId);
-		await requireProjectExists(env, projectId);
-		const body = await readJson(request);
-		const name = parseEnvironmentName(body.name);
-		await assertEnvironmentNameAvailable(env, projectId, name);
+	router.post(
+		"/api/projects/:projectId/environments",
+		async ({ request, env, params, principal }) => {
+			const { projectId } = params;
+			assertProjectScope(principal, projectId);
+			await requireProjectExists(env, projectId);
+			const body = await readJson(request);
+			const name = parseEnvironmentName(body.name);
+			await assertEnvironmentNameAvailable(env, projectId, name);
 
-		const id = crypto.randomUUID();
-		const slug = await uniqueEnvironmentSlug(env, projectId, name);
-		const now = Date.now();
-		const next = await env.DB.prepare(
-			"SELECT COALESCE(MAX(position), -1) + 1 AS next FROM environments WHERE project_id = ?1",
-		)
-			.bind(projectId)
-			.first<{ next: number }>();
-		const position = next?.next ?? 0;
-		try {
-			await env.DB.prepare(
-				`INSERT INTO environments (id, project_id, name, slug, position, created_at)
-				VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+			const id = crypto.randomUUID();
+			const slug = await uniqueEnvironmentSlug(env, projectId, name);
+			const now = Date.now();
+			const next = await env.DB.prepare(
+				"SELECT COALESCE(MAX(position), -1) + 1 AS next FROM environments WHERE project_id = ?1",
 			)
-				.bind(id, projectId, name, slug, position, now)
-				.run();
-		} catch (error) {
-			if (isUniqueConstraintError(error)) {
-				throw new HttpError(409, "An environment with this name already exists in this project");
+				.bind(projectId)
+				.first<{ next: number }>();
+			const position = next?.next ?? 0;
+			try {
+				await env.DB.prepare(
+					`INSERT INTO environments (id, project_id, name, slug, position, created_at)
+				VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+				)
+					.bind(id, projectId, name, slug, position, now)
+					.run();
+			} catch (error) {
+				if (isUniqueConstraintError(error)) {
+					throw new HttpError(409, "An environment with this name already exists in this project");
+				}
+				throw error;
 			}
-			throw error;
-		}
-		const environment: Environment = { id, projectId, name, slug, position, createdAt: now };
-		return json({ environment }, { status: 201 });
-	});
+			const environment: Environment = { id, projectId, name, slug, position, createdAt: now };
+			return json({ environment }, { status: 201 });
+		},
+	);
 
 	router.get("/api/environments/:environmentId", async ({ env, params, principal }) => {
 		const environment = await loadEnvironment(env, params.environmentId);

@@ -40,10 +40,10 @@ async function decryptRow(
 
 function formatDotenvValue(value: string): string {
 	return `"${value
-		.replace(/\\/g, "\\\\")
-		.replace(/"/g, '\\"')
-		.replace(/\n/g, "\\n")
-		.replace(/\r/g, "\\r")}"`;
+		.replaceAll("\\", String.raw`\\`)
+		.replaceAll('"', String.raw`\"`)
+		.replaceAll("\n", String.raw`\n`)
+		.replaceAll("\r", String.raw`\r`)}"`;
 }
 
 export function registerSecretRoutes(router: Router): void {
@@ -69,7 +69,7 @@ export function registerSecretRoutes(router: Router): void {
 			if (typeof body.value !== "string") {
 				throw new HttpError(400, "value must be a string");
 			}
-			if (body.value.length > 65536) {
+			if (body.value.length > 65_536) {
 				throw new HttpError(400, "value must be at most 65536 characters");
 			}
 			const masterSecret = requireEncryptionKey(env.ENCRYPTION_KEY);
@@ -122,7 +122,9 @@ export function registerSecretRoutes(router: Router): void {
 			)
 				.bind(environment.id, key)
 				.first<SecretRow>();
-			if (!row) throw new HttpError(404, "Secret not found");
+			if (!row) {
+				throw new HttpError(404, "Secret not found");
+			}
 			const value = await decryptRow(masterSecret, environment.id, row);
 			return json({ key: row.key, value }, { headers: NO_STORE });
 		},
@@ -139,41 +141,46 @@ export function registerSecretRoutes(router: Router): void {
 			)
 				.bind(environment.id, key)
 				.run();
-			if (result.meta.changes === 0) throw new HttpError(404, "Secret not found");
+			if (result.meta.changes === 0) {
+				throw new HttpError(404, "Secret not found");
+			}
 			return json({ ok: true });
 		},
 	);
 
-	router.get("/api/environments/:environmentId/export", async ({ request, env, params, principal }) => {
-		const environment = await loadEnvironment(env, params.environmentId);
-		assertProjectScope(principal, environment.projectId);
-		const format = new URL(request.url).searchParams.get("format") ?? "json";
-		if (format !== "json" && format !== "dotenv") {
-			throw new HttpError(400, "format must be json or dotenv");
-		}
-		const masterSecret = requireEncryptionKey(env.ENCRYPTION_KEY);
-		const result = await env.DB.prepare(
-			`SELECT id, key, value_ciphertext, created_at, updated_at FROM secrets
+	router.get(
+		"/api/environments/:environmentId/export",
+		async ({ request, env, params, principal }) => {
+			const environment = await loadEnvironment(env, params.environmentId);
+			assertProjectScope(principal, environment.projectId);
+			const format = new URL(request.url).searchParams.get("format") ?? "json";
+			if (format !== "json" && format !== "dotenv") {
+				throw new HttpError(400, "format must be json or dotenv");
+			}
+			const masterSecret = requireEncryptionKey(env.ENCRYPTION_KEY);
+			const result = await env.DB.prepare(
+				`SELECT id, key, value_ciphertext, created_at, updated_at FROM secrets
 			WHERE environment_id = ?1 ORDER BY key ASC`,
-		)
-			.bind(environment.id)
-			.all<SecretRow>();
+			)
+				.bind(environment.id)
+				.all<SecretRow>();
 
-		const entries = await Promise.all(
-			result.results.map(async (row) => {
-				const value = await decryptRow(masterSecret, environment.id, row);
-				return [row.key, value] as const;
-			}),
-		);
+			const entries = await Promise.all(
+				result.results.map(async (row) => {
+					const value = await decryptRow(masterSecret, environment.id, row);
+					return [row.key, value] as const;
+				}),
+			);
 
-		if (format === "dotenv") {
-			const lines = entries.map(([key, value]) => `${key}=${formatDotenvValue(value)}`);
-			const body = lines.length > 0 ? `${lines.join("\n")}\n` : "";
-			return new Response(body, {
-				headers: { "content-type": "text/plain; charset=utf-8", ...NO_STORE },
-			});
-		}
+			if (format === "dotenv") {
+				const lines = entries.map(([key, value]) => `${key}=${formatDotenvValue(value)}`);
+				const body = lines.length > 0 ? `${lines.join("\n")}\n` : "";
+				return new Response(body, {
+					headers: { "content-type": "text/plain; charset=utf-8", ...NO_STORE },
+				});
+			}
 
-		return json(Object.fromEntries(entries), { headers: NO_STORE });
-	});
+			return json(Object.fromEntries(entries), { headers: NO_STORE });
+		},
+	);
 }

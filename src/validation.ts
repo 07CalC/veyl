@@ -17,13 +17,17 @@ export function parsePassword(value: unknown): string {
 
 export function parsePersonName(value: unknown): string {
 	const name = requireString(value, "name", { max: 80 }).trim();
-	if (!name) throw new HttpError(400, "name is required");
+	if (!name) {
+		throw new HttpError(400, "name is required");
+	}
 	return name;
 }
 
 export function parseProjectName(value: unknown): string {
 	const name = requireString(value, "name", { max: 80 }).trim();
-	if (!name) throw new HttpError(400, "name is required");
+	if (!name) {
+		throw new HttpError(400, "name is required");
+	}
 	return name;
 }
 
@@ -33,7 +37,9 @@ export function parseProjectDescription(value: unknown): string {
 
 export function parseEnvironmentName(value: unknown): string {
 	const name = requireString(value, "name", { max: 40 }).trim();
-	if (!name) throw new HttpError(400, "name is required");
+	if (!name) {
+		throw new HttpError(400, "name is required");
+	}
 	return name;
 }
 

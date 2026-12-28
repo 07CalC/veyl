@@ -1,11 +1,5 @@
-import {
-	API_KEY_PREFIX,
-	createSession,
-	destroySession,
-	getBearerToken,
-	mapUser,
-	type UserRow,
-} from "../auth.ts";
+import { API_KEY_PREFIX, createSession, destroySession, getBearerToken, mapUser } from "../auth.ts";
+import type { UserRow } from "../auth.ts";
 import { hashPassword, verifyPassword } from "../crypto.ts";
 import { HttpError, isUniqueConstraintError, json, readJson } from "../http.ts";
 import type { Router } from "../router.ts";
@@ -17,7 +11,9 @@ interface UserWithPasswordRow extends UserRow {
 
 export function registerAuthRoutes(router: Router): void {
 	router.publicGet("/api/setup", async ({ env }) => {
-		const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM users").first<{ count: number }>();
+		const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM users").first<{
+			count: number;
+		}>();
 		return json({ needsSetup: (row?.count ?? 0) === 0 });
 	});
 
@@ -72,7 +68,9 @@ export function registerAuthRoutes(router: Router): void {
 			throw new HttpError(401, "Invalid email or password");
 		}
 		const valid = await verifyPassword(password, row.password_hash);
-		if (!valid) throw new HttpError(401, "Invalid email or password");
+		if (!valid) {
+			throw new HttpError(401, "Invalid email or password");
+		}
 		const session = await createSession(env, row.id);
 		return json({
 			user: mapUser(row),
@@ -93,7 +91,10 @@ export function registerAuthRoutes(router: Router): void {
 }
 
 export function registerUserRoutes(router: Router): void {
-	router.get("/api/users", async ({ env }) => {
+	router.get("/api/users", async ({ env, principal }) => {
+		if (principal.source !== "session") {
+			throw new HttpError(403, "This endpoint requires a user session, not a project API key");
+		}
 		const result = await env.DB.prepare(
 			"SELECT id, email, name, created_at FROM users ORDER BY created_at ASC",
 		).all<UserRow>();

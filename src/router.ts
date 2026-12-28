@@ -1,4 +1,5 @@
-import { authenticate, type Principal } from "./auth.ts";
+import { authenticate } from "./auth.ts";
+import type { Principal } from "./auth.ts";
 import { HttpError } from "./http.ts";
 
 export interface PublicContext {
@@ -14,59 +15,60 @@ export interface AuthedContext extends PublicContext {
 type PublicHandler = (ctx: PublicContext) => Response | Promise<Response>;
 type AuthedHandler = (ctx: AuthedContext) => Response | Promise<Response>;
 
-interface CompiledRoute {
-	method: string;
-	segments: string[];
-	public: boolean;
-	handler: PublicHandler | AuthedHandler;
-}
+type CompiledRoute =
+	| { method: string; segments: Array<string>; public: true; handler: PublicHandler }
+	| { method: string; segments: Array<string>; public: false; handler: AuthedHandler };
 
-function compile(pattern: string): string[] {
+function compile(pattern: string): Array<string> {
 	return pattern.split("/").filter(Boolean);
 }
 
 export class Router {
-	private readonly routes: CompiledRoute[] = [];
+	private readonly routes: Array<CompiledRoute> = [];
 
-	private register(method: string, pattern: string, handler: PublicHandler | AuthedHandler, isPublic: boolean): this {
-		this.routes.push({ method, segments: compile(pattern), public: isPublic, handler });
+	get(pattern: string, handler: AuthedHandler): this {
+		this.routes.push({ method: "GET", segments: compile(pattern), public: false, handler });
 		return this;
 	}
 
-	get(pattern: string, handler: AuthedHandler): this {
-		return this.register("GET", pattern, handler, false);
-	}
-
 	post(pattern: string, handler: AuthedHandler): this {
-		return this.register("POST", pattern, handler, false);
+		this.routes.push({ method: "POST", segments: compile(pattern), public: false, handler });
+		return this;
 	}
 
 	put(pattern: string, handler: AuthedHandler): this {
-		return this.register("PUT", pattern, handler, false);
+		this.routes.push({ method: "PUT", segments: compile(pattern), public: false, handler });
+		return this;
 	}
 
 	patch(pattern: string, handler: AuthedHandler): this {
-		return this.register("PATCH", pattern, handler, false);
+		this.routes.push({ method: "PATCH", segments: compile(pattern), public: false, handler });
+		return this;
 	}
 
 	delete(pattern: string, handler: AuthedHandler): this {
-		return this.register("DELETE", pattern, handler, false);
+		this.routes.push({ method: "DELETE", segments: compile(pattern), public: false, handler });
+		return this;
 	}
 
 	publicGet(pattern: string, handler: PublicHandler): this {
-		return this.register("GET", pattern, handler, true);
+		this.routes.push({ method: "GET", segments: compile(pattern), public: true, handler });
+		return this;
 	}
 
 	publicPost(pattern: string, handler: PublicHandler): this {
-		return this.register("POST", pattern, handler, true);
+		this.routes.push({ method: "POST", segments: compile(pattern), public: true, handler });
+		return this;
 	}
 
 	private match(
 		route: CompiledRoute,
 		method: string,
-		segments: string[],
+		segments: Array<string>,
 	): Record<string, string> | null {
-		if (route.method !== method || route.segments.length !== segments.length) return null;
+		if (route.method !== method || route.segments.length !== segments.length) {
+			return null;
+		}
 		const params: Record<string, string> = {};
 		for (let i = 0; i < route.segments.length; i++) {
 			const pattern = route.segments[i];
@@ -88,13 +90,17 @@ export class Router {
 		const segments = compile(new URL(request.url).pathname);
 		for (const route of this.routes) {
 			const params = this.match(route, request.method.toUpperCase(), segments);
-			if (!params) continue;
+			if (!params) {
+				continue;
+			}
 			if (route.public) {
-				return (route.handler as PublicHandler)({ request, env, params });
+				return route.handler({ request, env, params });
 			}
 			const principal = await authenticate(request, env);
-			if (!principal) throw new HttpError(401, "Authentication required");
-			return (route.handler as AuthedHandler)({ request, env, params, principal });
+			if (!principal) {
+				throw new HttpError(401, "Authentication required");
+			}
+			return route.handler({ request, env, params, principal });
 		}
 		return null;
 	}

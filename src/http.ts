@@ -16,17 +16,31 @@ export function json(data: unknown, init: ResponseInit = {}): Response {
 	return new Response(JSON.stringify(data), { ...init, headers });
 }
 
-export async function readJson(request: Request): Promise<Record<string, unknown>> {
+export interface JsonBody {
+	email?: unknown;
+	name?: unknown;
+	password?: unknown;
+	description?: unknown;
+	value?: unknown;
+	userId?: unknown;
+	expiresAt?: unknown;
+}
+
+function isJsonBody(value: unknown): value is JsonBody {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export async function readJson(request: Request): Promise<JsonBody> {
 	let body: unknown;
 	try {
 		body = await request.json();
 	} catch {
 		throw new HttpError(400, "Request body must be valid JSON");
 	}
-	if (typeof body !== "object" || body === null || Array.isArray(body)) {
+	if (!isJsonBody(body)) {
 		throw new HttpError(400, "Request body must be a JSON object");
 	}
-	return body as Record<string, unknown>;
+	return body;
 }
 
 interface StringOptions {
@@ -50,7 +64,9 @@ export function optionalString(
 	field: string,
 	options: StringOptions = {},
 ): string | undefined {
-	if (value === undefined) return undefined;
+	if (value === undefined) {
+		return undefined;
+	}
 	return requireString(value, field, options);
 }
 
@@ -58,9 +74,9 @@ export function slugify(input: string): string {
 	const slug = input
 		.toLowerCase()
 		.normalize("NFKD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "")
+		.replaceAll(/[\u0300-\u036f]/g, "")
+		.replaceAll(/[^a-z0-9]+/g, "-")
+		.replaceAll(/^-+|-+$/g, "")
 		.slice(0, 48);
 	return slug || "item";
 }

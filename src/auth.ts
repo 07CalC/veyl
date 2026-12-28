@@ -27,7 +27,9 @@ export function mapUser(row: UserRow): User {
 
 export function getBearerToken(request: Request): string | null {
 	const header = request.headers.get("authorization");
-	if (!header) return null;
+	if (!header) {
+		return null;
+	}
 	const match = /^Bearer\s+(.+)$/i.exec(header.trim());
 	const token = match?.[1]?.trim();
 	return token ? token : null;
@@ -65,7 +67,9 @@ export function generateApiKeyToken(): { token: string; prefix: string } {
 
 export async function authenticate(request: Request, env: Env): Promise<Principal | null> {
 	const token = getBearerToken(request);
-	if (!token) return null;
+	if (!token) {
+		return null;
+	}
 	const tokenHash = await sha256Hex(token);
 	const now = Date.now();
 
@@ -79,7 +83,9 @@ export async function authenticate(request: Request, env: Env): Promise<Principa
 		)
 			.bind(tokenHash, now)
 			.first<UserRow & { key_id: string; key_project_id: string }>();
-		if (!row) return null;
+		if (!row) {
+			return null;
+		}
 		await env.DB.prepare("UPDATE api_keys SET last_used_at = ?1 WHERE id = ?2")
 			.bind(now, row.key_id)
 			.run();
@@ -94,7 +100,9 @@ export async function authenticate(request: Request, env: Env): Promise<Principa
 	)
 		.bind(tokenHash, now)
 		.first<UserRow>();
-	if (!row) return null;
+	if (!row) {
+		return null;
+	}
 	return { user: mapUser(row), source: "session", apiKeyProjectId: null };
 }
 

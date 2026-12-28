@@ -10,7 +10,11 @@ import { ensureSchema } from "./schema.ts";
 const router = new Router();
 
 router.publicGet("/", () =>
-	json({ name: "veyl", description: "Self-hosted secrets manager API on Cloudflare Workers", health: "/api/health" }),
+	json({
+		name: "veyl",
+		description: "Self-hosted secrets manager API on Cloudflare Workers",
+		health: "/api/health",
+	}),
 );
 router.publicGet("/api/health", () => json({ ok: true, service: "veyl" }));
 
@@ -26,7 +30,9 @@ export default {
 		try {
 			await ensureSchema(env.DB);
 			const response = await router.handle(request, env);
-			if (response) return response;
+			if (response) {
+				return response;
+			}
 			return json({ error: "Not found" }, { status: 404 });
 		} catch (error) {
 			if (error instanceof HttpError) {
