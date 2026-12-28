@@ -11,10 +11,7 @@ A one-click-deployable secrets manager API for Cloudflare Workers, with all stat
 
 ## Deploy to Cloudflare
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/YOUR_GITHUB_USER/veyl)
-
-> Replace `YOUR_GITHUB_USER/veyl` with the public GitHub or GitLab repository URL before publishing this README.
-
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/07calc/veyl)
 The Deploy to Cloudflare button clones the repository, builds it with `cf build`, and deploys it with `cf deploy --prebuilt`. The D1 database (`DB`) is provisioned automatically. The D1 schema is created on the first request, so no migration step is needed.
 
 ### 1. Set `ENCRYPTION_KEY` after the first deploy
