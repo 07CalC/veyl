@@ -59,17 +59,6 @@ export function requireString(value: unknown, field: string, options: StringOpti
 	return value;
 }
 
-export function optionalString(
-	value: unknown,
-	field: string,
-	options: StringOptions = {},
-): string | undefined {
-	if (value === undefined) {
-		return undefined;
-	}
-	return requireString(value, field, options);
-}
-
 export function slugify(input: string): string {
 	const slug = input
 		.toLowerCase()

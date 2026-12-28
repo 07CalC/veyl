@@ -545,6 +545,18 @@ describe("environments and secrets", () => {
 		expect(exportEnv.data.error).toContain("ENCRYPTION_KEY is not configured");
 		expect(list.status).toBe(200);
 		expect(list.data.secrets).toEqual([]);
+
+		const shortKey = await api<{ error: string }>(
+			`/api/environments/${environment.id}/secrets/API_KEY`,
+			{
+				method: "PUT",
+				token,
+				body: { value: "secret" },
+				env: { DB: env.DB, ENCRYPTION_KEY: "too-short" },
+			},
+		);
+		expect(shortKey.status).toBe(503);
+		expect(shortKey.data.error).toContain("at least 16 characters");
 	});
 });
 
