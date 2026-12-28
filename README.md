@@ -62,46 +62,46 @@ All authenticated routes expect `Authorization: Bearer <token>`, where the token
 
 ### Auth and users
 
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/setup` | Public | Returns `{ "needsSetup": boolean }` |
-| `POST` | `/api/setup` | Public | Creates the first user (only while no users exist); returns a session token |
-| `POST` | `/api/auth/login` | Public | Logs in with email/password; returns a session token |
-| `POST` | `/api/auth/logout` | Session | Revokes the current session |
-| `GET` | `/api/auth/me` | Any token | Returns the current user |
-| `GET` | `/api/users` | Session | Lists users |
-| `POST` | `/api/users` | Session | Creates a user (`email`, `name`, `password`) |
+| Method | Path               | Auth      | Description                                                                 |
+| ------ | ------------------ | --------- | --------------------------------------------------------------------------- |
+| `GET`  | `/api/setup`       | Public    | Returns `{ "needsSetup": boolean }`                                         |
+| `POST` | `/api/setup`       | Public    | Creates the first user (only while no users exist); returns a session token |
+| `POST` | `/api/auth/login`  | Public    | Logs in with email/password; returns a session token                        |
+| `POST` | `/api/auth/logout` | Session   | Revokes the current session                                                 |
+| `GET`  | `/api/auth/me`     | Any token | Returns the current user                                                    |
+| `GET`  | `/api/users`       | Session   | Lists users                                                                 |
+| `POST` | `/api/users`       | Session   | Creates a user (`email`, `name`, `password`)                                |
 
 ### Projects and members
 
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/projects` | Any token | Lists projects; API keys only see their own project |
-| `POST` | `/api/projects` | Session | Creates a project (`name`, optional `description`); creator becomes a member |
-| `GET` | `/api/projects/:projectId` | Any token | Project detail with environments and members |
-| `PATCH` | `/api/projects/:projectId` | Session | Updates `name` and/or `description` |
-| `DELETE` | `/api/projects/:projectId` | Session | Deletes the project and cascades to environments, secrets, members, and API keys |
-| `POST` | `/api/projects/:projectId/members` | Session | Adds a member by `email` or `userId` |
-| `DELETE` | `/api/projects/:projectId/members/:userId` | Session | Removes a member |
+| Method   | Path                                       | Auth      | Description                                                                      |
+| -------- | ------------------------------------------ | --------- | -------------------------------------------------------------------------------- |
+| `GET`    | `/api/projects`                            | Any token | Lists projects; API keys only see their own project                              |
+| `POST`   | `/api/projects`                            | Session   | Creates a project (`name`, optional `description`); creator becomes a member     |
+| `GET`    | `/api/projects/:projectId`                 | Any token | Project detail with environments and members                                     |
+| `PATCH`  | `/api/projects/:projectId`                 | Session   | Updates `name` and/or `description`                                              |
+| `DELETE` | `/api/projects/:projectId`                 | Session   | Deletes the project and cascades to environments, secrets, members, and API keys |
+| `POST`   | `/api/projects/:projectId/members`         | Session   | Adds a member by `email` or `userId`                                             |
+| `DELETE` | `/api/projects/:projectId/members/:userId` | Session   | Removes a member                                                                 |
 
 ### Environments
 
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/api/projects/:projectId/environments` | Any token | Creates an environment (`name`) |
-| `GET` | `/api/environments/:environmentId` | Any token | Gets an environment |
-| `PATCH` | `/api/environments/:environmentId` | Any token | Renames an environment |
-| `DELETE` | `/api/environments/:environmentId` | Any token | Deletes the environment and its secrets |
+| Method   | Path                                    | Auth      | Description                             |
+| -------- | --------------------------------------- | --------- | --------------------------------------- |
+| `POST`   | `/api/projects/:projectId/environments` | Any token | Creates an environment (`name`)         |
+| `GET`    | `/api/environments/:environmentId`      | Any token | Gets an environment                     |
+| `PATCH`  | `/api/environments/:environmentId`      | Any token | Renames an environment                  |
+| `DELETE` | `/api/environments/:environmentId`      | Any token | Deletes the environment and its secrets |
 
 ### Secrets
 
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/environments/:environmentId/secrets` | Any token | Lists secret keys and metadata (never values) |
-| `PUT` | `/api/environments/:environmentId/secrets/:key` | Any token | Creates or updates a secret (`{ "value": "..." }`) |
-| `GET` | `/api/environments/:environmentId/secrets/:key` | Any token | Reveals a secret value (`cache-control: no-store`) |
-| `DELETE` | `/api/environments/:environmentId/secrets/:key` | Any token | Deletes a secret |
-| `GET` | `/api/environments/:environmentId/export?format=json\|dotenv` | Any token | Exports all secrets in an environment |
+| Method   | Path                                                          | Auth      | Description                                        |
+| -------- | ------------------------------------------------------------- | --------- | -------------------------------------------------- |
+| `GET`    | `/api/environments/:environmentId/secrets`                    | Any token | Lists secret keys and metadata (never values)      |
+| `PUT`    | `/api/environments/:environmentId/secrets/:key`               | Any token | Creates or updates a secret (`{ "value": "..." }`) |
+| `GET`    | `/api/environments/:environmentId/secrets/:key`               | Any token | Reveals a secret value (`cache-control: no-store`) |
+| `DELETE` | `/api/environments/:environmentId/secrets/:key`               | Any token | Deletes a secret                                   |
+| `GET`    | `/api/environments/:environmentId/export?format=json\|dotenv` | Any token | Exports all secrets in an environment              |
 
 Secret keys must match `[A-Za-z_][A-Za-z0-9_]*` and values must be strings up to 65,536 characters.
 
@@ -109,11 +109,11 @@ Secret keys must match `[A-Za-z_][A-Za-z0-9_]*` and values must be strings up to
 
 API keys are created and revoked with a user session. The plaintext token is returned only once, at creation time; only its SHA-256 hash is stored.
 
-| Method | Path | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/projects/:projectId/api-keys` | Session | Lists API keys for the project (no token values) |
-| `POST` | `/api/projects/:projectId/api-keys` | Session | Creates a key (`name`, optional `expiresAt`); returns `{ "apiKey": ..., "token": "vsk_..." }` |
-| `DELETE` | `/api/projects/:projectId/api-keys/:keyId` | Session | Revokes a key immediately |
+| Method   | Path                                       | Auth    | Description                                                                                   |
+| -------- | ------------------------------------------ | ------- | --------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/projects/:projectId/api-keys`        | Session | Lists API keys for the project (no token values)                                              |
+| `POST`   | `/api/projects/:projectId/api-keys`        | Session | Creates a key (`name`, optional `expiresAt`); returns `{ "apiKey": ..., "token": "vsk_..." }` |
+| `DELETE` | `/api/projects/:projectId/api-keys/:keyId` | Session | Revokes a key immediately                                                                     |
 
 An API key authenticates as the user who created it, but can only access its own project: project detail, environments, and secrets. It cannot list/create users, create/patch/delete projects, manage members, or manage API keys.
 
