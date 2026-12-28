@@ -14,7 +14,11 @@ export default defineConfig({
 		},
 		env: {
 			DB: bindings.d1(),
-			ENCRYPTION_KEY: bindings.secret(),
+			// ENCRYPTION_KEY is intentionally not declared as a required secret
+			// binding: `cf deploy` refuses to create a new Worker when a required
+			// secret is missing, which would break one-click deploys. Set it as a
+			// Worker secret after the first deploy; `cf deploy` preserves existing
+			// secrets on later deploys. See README.md for setup steps.
 		},
 	},
 });

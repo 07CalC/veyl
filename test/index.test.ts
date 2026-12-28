@@ -1,5 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
+import worker from "../src/index.ts";
 import { ensureSchema } from "../src/schema.ts";
 
 interface User {
@@ -64,7 +65,7 @@ interface ApiResult<T> {
 
 async function api<T = unknown>(
 	path: string,
-	options: { method?: string; token?: string; body?: unknown } = {},
+	options: { method?: string; token?: string; body?: unknown; env?: Env } = {},
 ): Promise<ApiResult<T>> {
 	const headers = new Headers();
 	if (options.token) {
@@ -73,13 +74,17 @@ async function api<T = unknown>(
 	if (options.body !== undefined) {
 		headers.set("content-type", "application/json");
 	}
-	const response = await exports.default.fetch(
-		new Request(`https://example.com${path}`, {
+	const request = new Request<unknown, IncomingRequestCfProperties<unknown>>(
+		`https://example.com${path}`,
+		{
 			method: options.method ?? "GET",
 			headers,
 			body: options.body === undefined ? undefined : JSON.stringify(options.body),
-		}),
+		},
 	);
+	const response = options.env
+		? await worker.fetch(request, options.env)
+		: await exports.default.fetch(request);
 	const text = await response.text();
 	let data: unknown = text;
 	try {
@@ -478,6 +483,33 @@ describe("environments and secrets", () => {
 		).toBe(400);
 		expect((await api(`/api/environments/${environment.id}/secrets`, { token })).status).toBe(200);
 		expect((await api(`/api/environments/missing/secrets`, { token })).status).toBe(404);
+	});
+
+	it("returns 503 with a clear message when ENCRYPTION_KEY is missing", async () => {
+		const { token } = await setupFirstUser();
+		const project = await createProject(token);
+		const environment = await createEnvironment(token, project.id);
+
+		const noKeyEnv: Env = { DB: env.DB };
+		const write = await api<{ error: string }>(
+			`/api/environments/${environment.id}/secrets/API_KEY`,
+			{ method: "PUT", token, body: { value: "secret" }, env: noKeyEnv },
+		);
+		const exportEnv = await api<{ error: string }>(
+			`/api/environments/${environment.id}/export?format=dotenv`,
+			{ token, env: noKeyEnv },
+		);
+		// Listing metadata does not need the encryption key.
+		const list = await api<{ secrets: Array<SecretMeta> }>(
+			`/api/environments/${environment.id}/secrets`,
+			{ token, env: noKeyEnv },
+		);
+		expect(write.status).toBe(503);
+		expect(write.data.error).toContain("ENCRYPTION_KEY is not configured");
+		expect(exportEnv.status).toBe(503);
+		expect(exportEnv.data.error).toContain("ENCRYPTION_KEY is not configured");
+		expect(list.status).toBe(200);
+		expect(list.data.secrets).toEqual([]);
 	});
 });
 
