@@ -266,6 +266,41 @@ describe("projects and members", () => {
 		expect((await api(`/api/projects/${project.id}`, { token })).status).toBe(404);
 	});
 
+	it("cascades deletes from projects to members, environments, secrets, and API keys", async () => {
+		const { token } = await setupFirstUser();
+		const project = await createProject(token);
+		const environment = await createEnvironment(token, project.id);
+		await api(`/api/environments/${environment.id}/secrets/CASCADE_KEY`, {
+			method: "PUT",
+			token,
+			body: { value: "value" },
+		});
+		const key = await api<{ apiKey: ApiKey; token: string }>(
+			`/api/projects/${project.id}/api-keys`,
+			{ method: "POST", token, body: { name: "CI" } },
+		);
+		expect(key.status).toBe(201);
+
+		const removed = await api<{ ok: boolean }>(`/api/projects/${project.id}`, {
+			method: "DELETE",
+			token,
+		});
+		expect(removed.status).toBe(200);
+
+		const counts = await env.DB.prepare(
+			`SELECT
+				(SELECT COUNT(*) FROM environments WHERE project_id = ?1) AS environments,
+				(SELECT COUNT(*) FROM secrets WHERE environment_id = ?2) AS secrets,
+				(SELECT COUNT(*) FROM project_members WHERE project_id = ?1) AS members,
+				(SELECT COUNT(*) FROM api_keys WHERE project_id = ?1) AS api_keys`,
+		)
+			.bind(project.id, environment.id)
+			.first<{ environments: number; secrets: number; members: number; api_keys: number }>();
+		expect(counts).toEqual({ environments: 0, secrets: 0, members: 0, api_keys: 0 });
+		expect((await api(`/api/environments/${environment.id}`, { token })).status).toBe(404);
+		expect((await api("/api/auth/me", { token: key.data.token })).status).toBe(401);
+	});
+
 	it("adds and removes project members", async () => {
 		const { token } = await setupFirstUser();
 		const project = await createProject(token);
