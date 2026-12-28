@@ -36,7 +36,9 @@ Then set it in either of these ways:
   cf workers secrets update ENCRYPTION_KEY --worker <your-worker-name> --type secret_text
   ```
 
-`ENCRYPTION_KEY` must be at least 16 characters. Keep it stable: changing it makes previously stored secrets undecryptable. It is intentionally not declared as a required binding in `cloudflare.config.ts` so the one-click deploy does not fail before the Worker exists; Cloudflare preserves existing Worker secrets on later deploys.
+  The CLI prompts for the secret value without echoing it.
+
+`ENCRYPTION_KEY` must be at least 16 characters. Keep it stable: changing it makes previously stored secrets undecryptable. Production builds intentionally omit it as a required binding in `cloudflare.config.ts` so the first deploy does not fail waiting for a secret before the Worker exists; Cloudflare preserves existing Worker secrets on later deploys. The binding is only declared for local development and tests.
 
 ### 2. Create the first user
 
